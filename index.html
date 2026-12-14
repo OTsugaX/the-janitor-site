@@ -5,105 +5,202 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Janitor — otimizador ao vivo para NeoForge 1.21.1</title>
 <meta name="description" content="O The Janitor observa seu jogo em tempo real e corta o que ninguém está olhando: entidades, partículas, chunks. Feito para PCs de 4 a 8 GB rodarem modpacks pesados. Open source, MIT.">
+<meta property="og:title" content="The Janitor — It cleans what you can't see.">
+<meta property="og:description" content="Otimizador ao vivo para NeoForge 1.21.1: governa entidades, partículas e memória em tempo real. Para PCs de 4 a 8 GB rodarem modpacks pesados.">
+<meta property="og:image" content="og-cover.png">
+<meta property="og:url" content="https://otsugax.github.io/the-janitor-site/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0f14'/%3E%3Crect x='15' y='4' width='3' height='14' rx='1.5' fill='%23f59e0b' transform='rotate(35 16 11)'/%3E%3Cpath d='M13 17l6 0 3 9 -12 0z' fill='%23f59e0b'/%3E%3Ccircle cx='25' cy='9' r='2' fill='%234ade80'/%3E%3C/svg%3E">
 <style>
 :root{
-  --bg:#0b0f14; --bg2:#16202e; --panel:#0d1117; --line:rgba(74,222,128,.35);
-  --green:#4ade80; --orange:#f59e0b; --cyan:#22d3ee; --txt:#e6edf3; --mut:#8b949e;
+  --bg:#0b0f14; --bg2:#101a24; --panel:#0d1117; --panel2:rgba(13,17,23,.78);
+  --line:rgba(74,222,128,.35); --line-soft:rgba(74,222,128,.18);
+  --green:#4ade80; --orange:#f59e0b; --cyan:#22d3ee; --yellow:#facc15; --red:#f87171;
+  --txt:#e6edf3; --mut:#8b949e; --dim:#5a6472;
+  --mono:'JetBrains Mono','Cascadia Code',Consolas,'Courier New',monospace;
+  --sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
 }
 *{margin:0;padding:0;box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{background:linear-gradient(160deg,#16202e 0%,#0b0f14 60%,#101a14 100%);color:var(--txt);font-family:'JetBrains Mono','Cascadia Code',Consolas,'Courier New',monospace;line-height:1.6;overflow-x:hidden}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{background:var(--bg);color:var(--txt);font-family:var(--sans);line-height:1.65;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:
+  radial-gradient(900px 500px at 12% -10%,rgba(74,222,128,.10),transparent 60%),
+  radial-gradient(800px 500px at 105% 15%,rgba(34,211,238,.07),transparent 60%),
+  linear-gradient(160deg,#131c29 0%,#0b0f14 55%,#0d1410 100%)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;
+  background:repeating-linear-gradient(0deg,transparent 0 39px,rgba(74,222,128,.045) 39px 40px),
+  repeating-linear-gradient(90deg,transparent 0 39px,rgba(74,222,128,.045) 39px 40px)}
 a{color:var(--green);text-decoration:none}
-.wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 22px}
+code{font-family:var(--mono);background:rgba(74,222,128,.08);padding:2px 6px;border-radius:5px;font-size:.9em}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:4px}
+::selection{background:rgba(74,222,128,.35)}
+/* PROGRESS */
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--green),var(--cyan));z-index:60;transition:width .1s linear}
 /* NAV */
-nav{position:sticky;top:0;z-index:9;background:rgba(11,15,20,.85);backdrop-filter:blur(8px);border-bottom:1px solid rgba(74,222,128,.2)}
-nav .in{max-width:1100px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:22px}
-nav .brand{font-weight:800;color:var(--orange);letter-spacing:2px;font-size:17px}
+nav{position:fixed;top:0;left:0;right:0;z-index:50;background:rgba(11,15,20,.78);backdrop-filter:blur(12px);border-bottom:1px solid var(--line-soft)}
+nav .in{max-width:1150px;margin:0 auto;padding:13px 22px;display:flex;align-items:center;gap:18px}
+nav .brand{font-family:var(--mono);font-weight:800;color:var(--orange);letter-spacing:2px;font-size:16px;white-space:nowrap}
 nav .brand b{color:var(--green)}
-nav a.l{color:var(--mut);font-size:14px}
+nav .links{margin-left:auto;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+nav a.l{color:var(--mut);font-size:14px;padding:4px 2px;border-bottom:2px solid transparent;transition:color .15s,border-color .15s}
 nav a.l:hover{color:var(--green)}
-nav .cta{margin-left:auto;border:2px solid var(--green);border-radius:10px;padding:7px 16px;color:var(--green);font-size:14px;letter-spacing:1px}
+nav a.l.active{color:var(--green);border-bottom-color:var(--green)}
+nav .cta{border:2px solid var(--green);border-radius:10px;padding:6px 14px;color:var(--green);font-size:13px;letter-spacing:1px;white-space:nowrap}
+#menuBtn{display:none;margin-left:auto;background:none;border:1px solid var(--line);border-radius:8px;color:var(--green);font-family:var(--mono);font-size:18px;padding:4px 12px;cursor:pointer}
+@media(max-width:900px){
+  #menuBtn{display:block}
+  nav .links{display:none;position:absolute;top:100%;left:0;right:0;background:rgba(11,15,20,.97);border-bottom:1px solid var(--line-soft);flex-direction:column;align-items:flex-start;padding:18px 22px;gap:14px}
+  nav .links.open{display:flex}
+  nav .cta{margin-left:0}
+}
 /* HERO */
-header{padding:90px 0 70px;text-align:center}
-.eyebrow{font-size:15px;letter-spacing:6px;color:var(--green)}
-h1{font-size:clamp(44px,8vw,92px);letter-spacing:6px;color:var(--orange);margin:18px 0 10px;font-weight:800}
+header{position:relative;padding:120px 0 70px;text-align:center;overflow:hidden}
+.hero-glow{position:absolute;inset:0;pointer-events:none;z-index:-1}
+.particle{position:absolute;border-radius:50%;background:var(--cyan);opacity:.35;animation:float 9s ease-in-out infinite}
+.particle.g{background:var(--green)}
+@keyframes float{0%,100%{transform:translateY(0) translateX(0);opacity:.25}50%{transform:translateY(-26px) translateX(9px);opacity:.5}}
+.eyebrow{font-family:var(--mono);font-size:14px;letter-spacing:6px;color:var(--green)}
+h1{font-family:var(--mono);font-size:clamp(44px,9vw,96px);letter-spacing:6px;color:var(--orange);margin:16px 0 8px;font-weight:800;text-shadow:0 0 40px rgba(245,158,11,.25)}
 h1 .dot{color:var(--green)}
-.tag{font-size:clamp(18px,3vw,28px);color:var(--txt)}
-.badges{margin-top:26px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-.badge{border:2px solid var(--green);border-radius:10px;padding:8px 18px;color:var(--green);font-size:14px;letter-spacing:2px}
-.ctas{margin-top:34px;display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
-.btn{padding:14px 28px;border-radius:12px;font-size:16px;letter-spacing:1px;border:2px solid var(--green)}
+.tag{font-size:clamp(18px,3vw,27px);color:var(--txt)}
+.tag2{color:var(--mut);font-size:clamp(14px,2.2vw,20px);margin-top:6px;font-family:var(--mono)}
+.badges{margin-top:24px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.badge{font-family:var(--mono);border:1px solid var(--line);border-radius:999px;padding:7px 16px;color:var(--green);font-size:13px;letter-spacing:2px;background:rgba(13,17,23,.6)}
+.ctas{margin-top:32px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.btn{font-family:var(--mono);padding:13px 26px;border-radius:12px;font-size:15px;letter-spacing:1px;border:2px solid var(--green);transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 24px rgba(74,222,128,.25)}
 .btn.solid{background:var(--green);color:#0b0f14;font-weight:700}
 .btn.ghost{color:var(--green)}
-/* PANEL HERO ART */
-.panel{max-width:640px;margin:54px auto 0;border:3px solid rgba(74,222,128,.35);border-radius:22px;padding:26px 30px;background:rgba(13,17,23,.78);text-align:left;box-shadow:0 0 60px rgba(74,222,128,.08)}
-.panel .ph{color:var(--orange);font-weight:800;letter-spacing:3px}
-.panel .row{display:flex;align-items:center;gap:14px;margin-top:14px;font-size:15px}
-.bar{flex:0 0 220px;height:16px;border-radius:4px;background:#1c2530;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--green);border-radius:4px;animation:fill 1.6s ease-out forwards}
-@keyframes fill{from{width:0}}
-.panel .lbl{color:var(--mut)}
-.panel .st{color:var(--green)}
-.sec-h{font-size:13px;letter-spacing:4px;color:var(--cyan);margin-bottom:10px}
+/* DEMO PANEL */
+.demo{position:relative;max-width:620px;margin:56px auto 0;border:2px solid var(--line);border-radius:20px;background:rgba(13,17,23,.85);text-align:left;font-family:var(--mono);box-shadow:0 10px 60px rgba(74,222,128,.10),inset 0 0 40px rgba(0,0,0,.35)}
+.demo-head{display:flex;align-items:center;gap:10px;padding:16px 22px;border-bottom:1px solid var(--line-soft)}
+.demo-head .tt{color:var(--orange);font-weight:800;letter-spacing:2px;font-size:15px}
+.demo-head .tag-d{margin-left:auto;font-size:11px;letter-spacing:2px;color:var(--cyan);border:1px solid var(--cyan);border-radius:999px;padding:3px 10px}
+.demo-head button{background:none;border:1px solid var(--line);border-radius:8px;color:var(--green);font-family:var(--mono);font-size:11px;padding:4px 10px;cursor:pointer}
+.demo-body{padding:16px 22px 20px}
+.demo .sec{color:var(--cyan);font-size:12px;letter-spacing:3px;margin:14px 0 6px}
+.demo .row{display:flex;align-items:center;gap:12px;font-size:14px;margin:6px 0}
+.bar{flex:0 0 200px;height:14px;border-radius:4px;background:#1c2530;overflow:hidden}
+@media(max-width:560px){.bar{flex-basis:120px}}
+.bar i{display:block;height:100%;border-radius:4px;background:var(--green);transition:width .8s ease}
+.bar i.warn{background:var(--yellow)}
+.demo .lbl{color:var(--mut)}
+.demo .st{color:var(--green)}
+.demo-note{font-size:11px;color:var(--dim);padding:0 22px 14px;font-family:var(--mono)}
 /* SECTIONS */
-section{padding:70px 0}
-section h2{font-size:clamp(26px,4vw,38px);color:var(--orange);margin-bottom:8px}
-section .lead{color:var(--mut);max-width:760px;margin-bottom:36px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
-.card{border:2px solid rgba(74,222,128,.35);border-radius:16px;padding:24px;background:rgba(13,17,23,.72)}
-.card .ico{color:var(--cyan);font-size:20px;margin-bottom:8px}
-.card .t{font-weight:700;margin-bottom:6px}
+section{padding:74px 0;position:relative}
+section h2{font-family:var(--mono);font-size:clamp(25px,4vw,36px);color:var(--orange);margin-bottom:10px}
+section .lead{color:var(--mut);max-width:800px;margin-bottom:34px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px}
+.card{border:1px solid var(--line);border-radius:16px;padding:26px;background:linear-gradient(180deg,rgba(13,17,23,.85),rgba(13,17,23,.65));transition:transform .18s,border-color .18s,box-shadow .18s}
+.card:hover{transform:translateY(-4px);border-color:var(--green);box-shadow:0 10px 40px rgba(74,222,128,.10)}
+.card .ico{font-family:var(--mono);color:var(--cyan);font-size:15px;letter-spacing:2px;margin-bottom:10px}
+.card .t{font-weight:700;margin-bottom:8px;font-size:17px}
 .card .d{color:var(--mut);font-size:15px}
+/* REVEAL */
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .6s ease,transform .6s ease}
+.reveal.vis{opacity:1;transform:none}
+.no-io .reveal{opacity:1;transform:none}
 /* BENCH */
-.bench{border:3px solid rgba(74,222,128,.35);border-radius:22px;padding:36px;background:rgba(13,17,23,.72);margin-top:20px}
-.big{display:flex;gap:40px;align-items:center;justify-content:center;flex-wrap:wrap;text-align:center}
-.big .from{font-size:56px;color:var(--mut);text-decoration:line-through}
-.big .arrow{font-size:44px;color:var(--cyan)}
-.big .to{font-size:84px;color:var(--green);font-weight:800}
-.big .cap{color:var(--mut);font-size:15px;margin-top:6px}
-table{width:100%;border-collapse:collapse;margin-top:28px;font-size:15px}
-td,th{padding:10px 12px;border-bottom:1px solid rgba(139,148,158,.25);text-align:left}
-th{color:var(--green)}
+.bench{border:2px solid var(--line);border-radius:22px;padding:38px;background:linear-gradient(180deg,rgba(13,17,23,.9),rgba(13,17,23,.7));margin-top:8px}
+.bars-viz{display:flex;flex-direction:column;gap:16px;margin:18px 0 26px}
+.bv{display:grid;grid-template-columns:210px 1fr 110px;gap:14px;align-items:center;font-size:14px}
+.bv .who{color:var(--mut)}
+.bv .track{height:18px;border-radius:6px;background:#141c26;overflow:hidden}
+.bv .track i{display:block;height:100%;border-radius:6px;transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+.bv .val{font-family:var(--mono);text-align:right}
+.bv .val b{color:var(--green)}
+.bv.before .track i{background:var(--red)}
+.bv.after .track i{background:var(--green)}
+table{width:100%;border-collapse:collapse;margin-top:24px;font-size:15px}
+td,th{padding:11px 12px;border-bottom:1px solid rgba(139,148,158,.22);text-align:left}
+th{font-family:var(--mono);color:var(--green);font-size:13px;letter-spacing:1px}
 .ok{color:var(--green)}
+.disclaimer{font-size:13px;color:var(--dim);margin-top:16px;font-family:var(--mono)}
+.proto{border-left:3px solid var(--green);padding:14px 18px;margin-top:24px;background:rgba(74,222,128,.05);border-radius:0 12px 12px 0;font-size:14px;color:var(--mut)}
+.proto b{color:var(--green)}
+/* PROVAS */
+.f3{background:#000;border-radius:12px;font-family:var(--mono);font-size:11.5px;line-height:1.5;color:#fff;white-space:pre-wrap;word-break:break-word;padding:16px 18px;margin-bottom:12px;max-height:190px;overflow:hidden;position:relative}
+.f3.open{max-height:1200px}
+.f3::after{content:"";position:absolute;bottom:0;left:0;right:0;height:56px;background:linear-gradient(transparent,#000);transition:opacity .3s}
+.f3.open::after{opacity:0}
+.f3 .green{color:#4ade80}
+.f3-toggle{display:block;width:100%;background:none;border:1px dashed var(--line);border-radius:8px;color:var(--green);font-family:var(--mono);font-size:12px;padding:7px;cursor:pointer}
+.f3-toggle:hover{border-style:solid}
 /* FAQ */
-details{border:2px solid rgba(74,222,128,.3);border-radius:12px;padding:16px 20px;margin-bottom:12px;background:rgba(13,17,23,.72)}
-summary{cursor:pointer;font-weight:700;color:var(--txt)}
+.faq-search{width:100%;max-width:560px;padding:13px 18px;border-radius:12px;border:2px solid var(--line);background:rgba(13,17,23,.85);color:var(--txt);font-family:var(--mono);font-size:15px;margin-bottom:10px}
+.faq-search:focus{border-color:var(--green);outline:none}
+.faq-count{font-size:13px;color:var(--mut);font-family:var(--mono);margin-bottom:14px}
+details{border:1px solid var(--line-soft);border-radius:12px;padding:15px 20px;margin-bottom:10px;background:rgba(13,17,23,.75);transition:border-color .15s}
+details[open]{border-color:var(--green)}
+details summary{cursor:pointer;font-weight:700;color:var(--txt);list-style:none;display:flex;justify-content:space-between;gap:12px}
+details summary::after{content:"+";font-family:var(--mono);color:var(--green);font-size:18px}
+details[open] summary::after{content:"−"}
+details summary::-webkit-details-marker{display:none}
 details p{color:var(--mut);margin-top:10px;font-size:15px}
+.faq-empty{color:var(--mut);font-family:var(--mono);font-size:14px;padding:20px;border:1px dashed var(--line);border-radius:12px;display:none}
+/* MODPACK SEAL */
+.seal{display:inline-block;font-family:var(--mono);border:2px solid var(--yellow);color:var(--yellow);border-radius:10px;padding:8px 18px;font-size:14px;letter-spacing:3px;transform:rotate(-2deg);box-shadow:0 0 24px rgba(250,204,21,.15)}
 /* ROADMAP */
-.roadmap{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-top:24px}
-.rm{border:2px solid rgba(74,222,128,.35);border-radius:14px;padding:18px;background:rgba(13,17,23,.72)}
-.rm .v{font-size:22px;font-weight:800}
-.rm .v.g{color:var(--green)} .rm .v.c{color:var(--cyan)} .rm .v.o{color:var(--orange)}
-.rm .tt{font-size:14px;margin:4px 0 12px}
+.roadmap{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:16px;margin-top:24px}
+.rm{border:1px solid var(--line-soft);border-radius:14px;padding:18px;background:rgba(13,17,23,.75);transition:border-color .15s}
+.rm:hover{border-color:var(--green)}
+.rm .v{font-family:var(--mono);font-size:21px;font-weight:800}
+.rm .v.g{color:var(--green)} .rm .v.c{color:var(--cyan)} .rm .v.o{color:var(--orange)} .rm .v.m{color:var(--mut)}
+.rm .tt{font-size:14px;margin:4px 0 12px;color:var(--txt);font-weight:700}
 .rm ul{list-style:none}
 .rm li{font-size:14px;color:var(--mut);padding-left:16px;position:relative;margin-bottom:6px}
 .rm li::before{content:"▪";color:var(--green);position:absolute;left:0}
-.rm .stt{font-size:12px;letter-spacing:2px;margin-top:10px}
+.rm .stt{font-family:var(--mono);font-size:11.5px;letter-spacing:2px;margin-top:12px}
 .rm.hot{border-color:var(--green)}
 /* FOOTER */
-footer{border-top:1px solid rgba(74,222,128,.2);padding:40px 0;text-align:center;color:var(--mut);font-size:14px}
-footer .fin{color:var(--orange);letter-spacing:2px;margin-bottom:8px}
+footer{border-top:1px solid var(--line-soft);padding:44px 0;text-align:center;color:var(--mut);font-size:14px}
+footer .fin{font-family:var(--mono);color:var(--orange);letter-spacing:2px;margin-bottom:8px}
+footer .imp{color:var(--txt);font-weight:700}
+/* BACK TO TOP */
+#toTop{position:fixed;bottom:26px;right:26px;z-index:55;width:46px;height:46px;border-radius:12px;border:2px solid var(--green);background:rgba(11,15,20,.9);color:var(--green);font-size:20px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .25s}
+#toTop.show{opacity:1;pointer-events:auto}
+#toTop:hover{background:var(--green);color:#0b0f14}
+/* REDUCED MOTION */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  html{scroll-behavior:auto}
+  .reveal{opacity:1;transform:none}
+}
 </style>
 </head>
 <body>
+<div id="progress" role="presentation"></div>
 
 <nav><div class="in">
   <div class="brand">✦ THE <b>JANITOR</b></div>
-  <a class="l" href="#como">Como funciona</a>
-  <a class="l" href="#bench">Bench</a>
-  <a class="l" href="#provas">Provas</a>
-  <a class="l" href="#faq">FAQ</a>
-  <a class="l" href="#roadmap">Roadmap</a>
-  <a class="l" href="#futuro">Futuro</a>
-  <a class="l" href="#autores">Quem faz</a>
-  <a class="cta" href="#em-breve">Em breve</a>
+  <button id="menuBtn" aria-expanded="false" aria-controls="links" aria-label="Abrir menu">≡</button>
+  <div class="links" id="links">
+    <a class="l" href="#como">Como funciona</a>
+    <a class="l" href="#bench">Bench</a>
+    <a class="l" href="#provas">Provas</a>
+    <a class="l" href="#faq">FAQ</a>
+    <a class="l" href="#modpack">Modpack</a>
+    <a class="l" href="#roadmap">Roadmap</a>
+    <a class="l" href="#futuro">Futuro</a>
+    <a class="l" href="#autores">Quem faz</a>
+    <a class="cta" href="#em-breve">Em breve</a>
+  </div>
 </div></nav>
 
-<header class="wrap">
+<header id="inicio" class="wrap">
+  <div class="hero-glow" aria-hidden="true">
+    <span class="particle" style="left:8%;top:18%;width:7px;height:7px"></span>
+    <span class="particle g" style="left:22%;top:64%;width:5px;height:5px;animation-delay:1.4s"></span>
+    <span class="particle" style="left:78%;top:24%;width:6px;height:6px;animation-delay:.7s"></span>
+    <span class="particle g" style="left:90%;top:58%;width:8px;height:8px;animation-delay:2.1s"></span>
+    <span class="particle" style="left:55%;top:12%;width:4px;height:4px;animation-delay:2.8s"></span>
+  </div>
   <div class="eyebrow">OTIMIZADOR AO VIVO · NEOFORGE 1.21.1</div>
   <h1>THE JANITOR<span class="dot">.</span></h1>
   <div class="tag">It cleans what you can't see.</div>
-  <div class="tag" style="color:var(--mut);font-size:clamp(15px,2.4vw,22px);margin-top:8px">OtimizE. Jogue. Sem travar.</div>
+  <div class="tag2">Otimize. Jogue. Sem travar.</div>
   <div class="badges">
     <span class="badge">MODRINTH</span>
     <span class="badge">CURSEFORGE</span>
@@ -114,17 +211,23 @@ footer .fin{color:var(--orange);letter-spacing:2px;margin-bottom:8px}
     <a class="btn ghost" href="#bench">Ver os números</a>
   </div>
 
-  <div class="panel">
-    <div class="ph">✦ THE JANITOR v0.2.1</div>
-    <div class="row" style="margin-top:10px"><span class="st">● LIGADO</span><span class="lbl">· Motor Rust: <b style="color:var(--green)">ATIVO</b></span></div>
-    <div class="sec-h" style="margin-top:20px">◆ CLIENTE</div>
-    <div class="row"><span class="bar"><i style="width:100%"></i></span><span><b>FPS 60/60</b> · 16.7ms</span></div>
-    <div class="row"><span class="lbl">Raio de varredura: 96 blocos · limpas: <b id="cull">0</b> entidades</span></div>
-    <div class="sec-h" style="margin-top:16px">◆ MUNDO</div>
-    <div class="row"><span class="bar"><i style="width:6%;animation-duration:2.2s"></i></span><span>Tick <b>2.4ms</b> de 50ms <span class="st">🟢</span></span></div>
-    <div class="sec-h" style="margin-top:16px">◆ MEMÓRIA</div>
-    <div class="row"><span class="bar"><i style="width:47%"></i></span><span>Heap <b>4.7/10 GB</b> · <span class="st">CALMA</span></span></div>
-    <div class="row"><span class="lbl">GC 0ms/s · pior pausa recente: 0ms</span></div>
+  <div class="demo" id="demoPanel">
+    <div class="demo-head">
+      <span class="tt">✦ THE JANITOR v0.2.1</span>
+      <span class="tag-d">DEMO · SIMULAÇÃO</span>
+      <button id="demoPause" aria-pressed="false" aria-label="Pausar simulação">⏸ pausar</button>
+    </div>
+    <div class="demo-body">
+      <div class="sec">◆ CLIENTE</div>
+      <div class="row"><span class="bar"><i id="dFpsBar" style="width:100%"></i></span><span>FPS <b id="dFps">60</b>/60 · <span id="dFrame">16.7</span>ms</span></div>
+      <div class="row"><span class="lbl">Raio de varredura: <b id="dRadius">96</b> blocos · limpas: <b id="dCull">0</b> entidades</span></div>
+      <div class="sec">◆ MUNDO</div>
+      <div class="row"><span class="bar"><i id="dTickBar" style="width:5%;background:var(--green)"></i></span><span>Tick <b id="dTick">2.4</b>ms de 50ms <span class="st" id="dTickSt">🟢</span></span></div>
+      <div class="sec">◆ MEMÓRIA</div>
+      <div class="row"><span class="bar"><i id="dHeapBar" style="width:47%"></i></span><span>Heap <b id="dHeap">4.7</b>/10 GB · <span class="st" id="dHeapSt">CALMA</span></span></div>
+      <div class="row"><span class="lbl">GC <span id="dGcRate">0</span>ms/s · pior pausa recente: <span id="dGcMax">0</span>ms</span></div>
+    </div>
+    <div class="demo-note">DEMO/SIMULAÇÃO: valores ilustrativos com base no bench — não são telemetria do seu computador nem de um jogo em execução.</div>
   </div>
 </header>
 
@@ -132,10 +235,10 @@ footer .fin{color:var(--orange);letter-spacing:2px;margin-bottom:8px}
   <h2>O jogo aperta. O Janitor decide o que cortar.</h2>
   <p class="lead">A cada segundo ele mede frame time, tick do servidor e pressão de memória — e ajusta o que você não está olhando. Quando o jogo folga, devolve tudo. Sem piscadas, sem config complicada, sem tirar o que importa.</p>
   <div class="grid">
-    <div class="card"><div class="ico">◈ 1 · MEDE</div><div class="t">Frame, tick, heap, GC</div><div class="d">Cada segundo: frame time real (não FPS de vitrine), tick do servidor, pressão de heap e pausas de coleta de lixo.</div></div>
-    <div class="card"><div class="ico">◈ 2 · DECIDE</div><div class="t">Governors com histerese</div><div class="d">Frame apertado? O raio de varredura encolhe. RAM no limite? A distância de render recua antes do engasgo. Folga? Devolve, devagar.</div></div>
-    <div class="card"><div class="ico">◈ 3 · CORTA</div><div class="t">Só o que ninguém vê</div><div class="d">Entidades fora do raio param de ser desenhadas. Partículas em excesso são descartadas com contador honesto. Mobs nomeados e brilhando nunca são tocados.</div></div>
-    <div class="card"><div class="ico">⚙ RUST</div><div class="t">Matemática em lote</div><div class="d">Os cálculos quentes rodam em Rust nativo, uma chamada por frame. Sem biblioteca? O gêmeo Java assume e nada quebra.</div></div>
+    <div class="card reveal"><div class="ico">◈ 1 · MEDE</div><div class="t">Frame, tick, heap, GC</div><div class="d">Cada segundo: frame time real (não FPS de vitrine), tick do servidor, pressão de heap e pausas de coleta de lixo.</div></div>
+    <div class="card reveal"><div class="ico">◈ 2 · DECIDE</div><div class="t">Governors com histerese</div><div class="d">Frame apertado? O raio de varredura encolhe. RAM no limite? A distância de render recua antes do engasgo. Folga? Devolve, devagar.</div></div>
+    <div class="card reveal"><div class="ico">◈ 3 · CORTA</div><div class="t">Só o que ninguém vê</div><div class="d">Entidades fora do raio param de ser desenhadas. Partículas em excesso são descartadas com contador honesto. Mobs nomeados e brilhando nunca são tocados.</div></div>
+    <div class="card reveal"><div class="ico">⚙ RUST</div><div class="t">Matemática em lote</div><div class="d">Os cálculos quentes rodam em Rust nativo, uma chamada por frame. Sem biblioteca? O gêmeo Java assume e nada quebra.</div></div>
   </div>
 </section>
 
@@ -148,6 +251,13 @@ footer .fin{color:var(--orange);letter-spacing:2px;margin-bottom:8px}
       <div class="arrow">→</div>
       <div><div class="to">78 FPS</div><div class="cap">combate, com o mod</div></div>
     </div>
+    <div class="bars-viz">
+      <div class="bv before"><span class="who">FPS em combate — sem o mod</span><span class="track"><i style="width:31%" data-w="31%"></i></span><span class="val">24</span></div>
+      <div class="bv after"><span class="who">FPS em combate — com o mod</span><span class="track"><i style="width:82%" data-w="82%"></i></span><span class="val"><b>63–78</b></span></div>
+      <div class="bv before"><span class="who">Pior pausa de GC</span><span class="track"><i style="width:79%" data-w="79%"></i></span><span class="val">475 ms</span></div>
+      <div class="bv after"><span class="who">Pior pausa de GC</span><span class="track"><i style="width:54%" data-w="54%"></i></span><span class="val">324 ms</span></div>
+      <div class="bv after"><span class="who">Pressão de heap do servidor</span><span class="track"><i style="width:42%" data-w="42%"></i></span><span class="val"><b>47%</b></span></div>
+    </div>
     <table>
       <tr><th>Métrica</th><th>Sem o mod</th><th>Com o mod</th></tr>
       <tr><td>FPS em combate (10 mobs)</td><td>24 (oscilando)</td><td class="ok">63–78 estáveis</td></tr>
@@ -155,9 +265,8 @@ footer .fin{color:var(--orange);letter-spacing:2px;margin-bottom:8px}
       <tr><td>Pior pausa de GC</td><td>475 ms</td><td class="ok">324 ms (alvo v0.3: ≤300)</td></tr>
       <tr><td>Tick do servidor</td><td>—</td><td class="ok">2–3 ms de 50 ms</td></tr>
     </table>
-    <div class="lead" style="margin:26px 0 0;font-size:14px">
-      <b style="color:var(--green)">Como medimos (o protocolo, sem atalhos):</b> roteiro fixo em todo teste — nascer no spawn, explorar até longe do ponto inicial, montar base com máquinas, e um combate forçado com 10 mobs invocados. Três medições por lado, sempre na mesma ordem. Instrumentos: profiler spark, log de GC da JVM (<code>-Xlog:gc*</code>) e a telemetria do próprio mod. Medimos primeiro sem o mod, depois com ele — nunca ao contrário. E o que não medimos direito, não entra na tabela.
-    </div>
+    <div class="proto"><b>Como medimos (o protocolo, sem atalhos):</b> roteiro fixo em todo teste — nascer no spawn, explorar até longe do ponto inicial, montar base com máquinas, e um combate forçado com 10 mobs invocados. Três medições por lado, sempre na mesma ordem. Instrumentos: profiler spark, log de GC da JVM (<code>-Xlog:gc*</code>) e a telemetria do próprio mod. Medimos primeiro sem o mod, depois com ele — nunca ao contrário. E o que não medimos direito, não entra na tabela.</div>
+    <p class="disclaimer">⚠ Resultados variam conforme hardware, modpack e cenário. Os valores acima vêm do nosso banco de testes documentado — não são garantia universal.</p>
   </div>
 </section>
 
@@ -165,8 +274,8 @@ footer .fin{color:var(--orange);letter-spacing:2px;margin-bottom:8px}
   <h2>Provas ao vivo (F3 real do jogador)</h2>
   <p class="lead">Capturas de tela do mesmo jogador, mesmo mundo, mesmos 10 mobs — antes e depois do mod. A coluna de informações do sistema foi ocultada de propósito: os números de FPS é que contam a história. Abaixo, o F3 transcrito fielmente (linha a linha, valores originais); as capturas originais estão no repositório.</p>
   <div class="grid">
-    <div class="card">
-      <div style="background:#000;border-radius:10px;padding:14px 16px;margin:0 auto 12px;max-width:300px;font-size:11.5px;line-height:1.45;color:#fff;white-space:pre;overflow:hidden">Minecraft 1.21.1 (1.21.1/neoforge)
+    <div class="card reveal">
+      <div class="f3" id="f3a">Minecraft 1.21.1 (1.21.1/neoforge)
 <b>25 fps</b> t: 160 vsync fast B: 2 GPU: 36%
 "neoforge" server, 58 tx, 115 rx
 C: 6/504 D: 2
@@ -186,14 +295,15 @@ Local Difficulty: ??  (Day 13/247 + 0/8 (Mood 0//))
 Debug charts: [F3+1] Profiler hiddeN=00
 For help: press F3 + Q
 
-<span style="color:#4ade80">[AllTheLeaks] Waiting to stabilize [5/10]
+<span class="green">[AllTheLeaks] Waiting to stabilize [5/10]
 [AllTheLeaks] No memory leak detected!</span>
 hunger: 17, sat: 0, exh: 3.12/4</div>
-      <div class="t" style="color:var(--mut)">SEM O MOD · combate noturno</div>
+      <button class="f3-toggle" data-target="f3a">▸ ver transcrição completa</button>
+      <div class="t" style="color:var(--mut);margin-top:12px">SEM O MOD · combate noturno</div>
       <div class="d"><b style="color:var(--txt)">25 fps</b> — e oscilando para menos durante a luta.</div>
     </div>
-    <div class="card">
-      <div style="background:#000;border-radius:10px;padding:14px 16px;margin:0 auto 12px;max-width:300px;font-size:11.5px;line-height:1.45;color:#fff;white-space:pre;overflow:hidden">Minecraft 1.21.1 (1.21.1/neoforge)
+    <div class="card reveal">
+      <div class="f3" id="f3b">Minecraft 1.21.1 (1.21.1/neoforge)
 <b>63 fps</b> t: 160 vsync fast B: 2 GPU: 61%
 "neoforge" server, 57 tx, 120 rx
 C: 30/2328 D: 5
@@ -213,11 +323,12 @@ Local Difficulty: ??  (Day 4/247 + 0/8 (Mood 0//
 Debug charts: [F3+1] Profiler hiddeN=000
 For help: press F3 + Q
 
-<span style="color:#4ade80">[AllTheLeaks] B: 2582MB / C: 2589MB / Diff: +7MB
+<span class="green">[AllTheLeaks] B: 2582MB / C: 2589MB / Diff: +7MB
 [AllTheLeaks] | ChunkAccess:
 [AllTheLeaks] | - LevelChunk (minecraft): 249</span>
 hunger: 4, sat: 0, exh: 2.89/4</div>
-      <div class="t" style="color:var(--green)">COM O MOD · combate de dia, com escudo</div>
+      <button class="f3-toggle" data-target="f3b">▸ ver transcrição completa</button>
+      <div class="t" style="color:var(--green);margin-top:12px">COM O MOD · combate de dia, com escudo</div>
       <div class="d"><b style="color:var(--green)">63 fps</b> estáveis — e <b style="color:var(--txt)">78 fps</b> no pico da mesma sessão.</div>
     </div>
   </div>
@@ -226,6 +337,8 @@ hunger: 4, sat: 0, exh: 2.89/4</div>
 <section id="faq" class="wrap">
   <h2>Perguntas que você já está pensando</h2>
   <p class="lead">Respondidas antes de você perguntar.</p>
+  <input class="faq-search" id="faqSearch" type="search" placeholder="Buscar no FAQ… (ex.: shaders, RAM, modo sombra)" aria-label="Buscar no FAQ">
+  <div class="faq-count" id="faqCount" aria-live="polite"></div>
   <details open><summary>"Outro mod de FPS?"</summary><p>Sodium e Embeddium aceleram o desenho. O Janitor governa o jogo: mede, decide e corta o que não precisa existir na sua tela agora. Juntos, cada um cuida do seu turno.</p></details>
   <details><summary>"Rust dentro de um mod Java? Sério?"</summary><p>Sério — o próprio Minecraft roda sobre código nativo (LWJGL é JNI). O Rust acelera a matemática pesada; o resto é Java. Sem a biblioteca nativa, o fallback Java entrega as mesmas funções. Nada quebra.</p></details>
   <details><summary>"Funciona no meu sistema operacional?"</summary><p>A v0.5 traz o acelerador nativo para Linux; em outros sistemas o mod roda com o núcleo Java (mesmos recursos, sem o turbo). Multiplataforma está no roadmap.</p></details>
@@ -237,14 +350,15 @@ hunger: 4, sat: 0, exh: 2.89/4</div>
   <details><summary>"E se eu tiver um modpack pesado?"</summary><p>O The Janitor foi testado no <b>Infinity Legacy II — Single Player</b>, um modpack grande com tecnologia, RPG e exploração. Ele funciona com modpacks pesados — mas sempre avisa se algo estiver brigando na sua configuração.</p></details>
   <details><summary>"E se der erro?"</summary><p>Todo gancho tem kill-switch e circuit breaker: após falhas repetidas, a feature se desliga sozinha na sessão e o jogo segue como vanilla.</p></details>
   <details><summary>"Cria RAM do nada?"</summary><p>Nenhuma otimização cria RAM. O Janitor gerencia a que existe: menos chunks carregados, menos entidades desenhadas, menos partículas — nos momentos em que você não está olhando.</p></details>
+  <div class="faq-empty" id="faqEmpty">Nenhuma pergunta encontrada — tente outra palavra (ex.: "shaders", "RAM", "GC").</div>
 </section>
 
 <section id="modpack" class="wrap">
   <h2>Modpack de teste oficial</h2>
   <p class="lead">Todas as funcionalidades do The Janitor foram testadas no <b>Infinity Legacy II — Single Player</b>: um modpack que combina tecnologia, RPG e exploração, projetado para entregar um desafio completo mesmo em máquinas modestas — com <b>6 GB de RAM alocados ao jogo</b>.</p>
   <div class="grid">
-    <div class="card"><div class="ico">🎮 PRIMEIRO USUÁRIO</div><div class="t">Um jogador real, um PC real</div><div class="d">A régua do projeto é uma máquina comum: 8 GB de memória, 6 GB alocados ao jogo e GPU integrada. Se funciona aqui, funciona na máquina da maioria.</div></div>
-    <div class="card"><div class="ico">📜 QUOTE</div><div class="t">"Mais FPS, menos engasgos"</div><div class="d">"Mais FPS, menos engasgos, e uma experiência melhor em qualquer máquina!" — o resumo que o próprio time assina embaixo.</div></div>
+    <div class="card reveal"><div class="ico">🎮 <span class="seal">PRIMEIRO USUÁRIO</span></div><div class="t">Um jogador real, um PC real</div><div class="d">A régua do projeto é uma máquina comum: 8 GB de memória, 6 GB alocados ao jogo e GPU integrada. Se funciona aqui, funciona na máquina da maioria.</div></div>
+    <div class="card reveal"><div class="ico">📜 QUOTE</div><div class="t">"Mais FPS, menos engasgos"</div><div class="d">"Mais FPS, menos engasgos, e uma experiência melhor em qualquer máquina!" — o resumo que o próprio time assina embaixo.</div></div>
   </div>
 </section>
 
@@ -258,10 +372,10 @@ hunger: 4, sat: 0, exh: 2.89/4</div>
     <div class="rm"><div class="v c">v0.2.2</div><div class="tt">Painel + telemetria</div>
       <ul><li>Painel de chat com barras</li><li>Logger automático de FPS (CSV)</li><li>Bench A/B com bot player</li></ul>
       <div class="stt" style="color:var(--cyan)">■ EM BREVE</div></div>
-    <div class="rm"><div class="v" style="color:var(--mut)">v0.3</div><div class="tt">Máquinas que dormem</div>
+    <div class="rm"><div class="v m">v0.3</div><div class="tt">Máquinas que dormem</div>
       <ul><li>Sono de block entities com modo sombra</li><li>Pressão do S.O.: /proc, threads, térmica</li><li>Caça à memória fria (medir primeiro)</li></ul>
       <div class="stt" style="color:var(--mut)">■ PROVA DE 1H SEM DIVERGÊNCIA</div></div>
-    <div class="rm"><div class="v" style="color:var(--mut)">v0.4</div><div class="tt">Feio rápido</div>
+    <div class="rm"><div class="v m">v0.4</div><div class="tt">Feio rápido</div>
       <ul><li>Opacificação por distância (folhas/vidro)</li><li>Flow field em Rust para hordas</li><li>Acelerador nativo Windows/macOS</li></ul>
       <div class="stt" style="color:var(--mut)">■ COM PROVAS</div></div>
     <div class="rm"><div class="v o">v0.5 🚀</div><div class="tt">Lançamento</div>
@@ -270,10 +384,10 @@ hunger: 4, sat: 0, exh: 2.89/4</div>
   </div>
   <p class="lead" style="margin:26px 0 10px">E a jornada continua até a <b>1.0</b> (78% percorrido no plano do autor):</p>
   <div class="roadmap">
-    <div class="rm"><div class="v" style="color:var(--mut)">v0.6</div><div class="tt">Modpack grande</div>
+    <div class="rm"><div class="v m">v0.6</div><div class="tt">Modpack grande</div>
       <ul><li>Avisa se outro mod de desempenho está brigando</li><li>Você protege um mod da poda</li><li>Servidor ganha a parte de memória</li></ul>
       <div class="stt" style="color:var(--mut)">■ COM PROVAS</div></div>
-    <div class="rm"><div class="v" style="color:var(--mut)">v0.7</div><div class="tt">Se adapta ao lugar</div>
+    <div class="rm"><div class="v m">v0.7</div><div class="tt">Se adapta ao lugar</div>
       <ul><li>Nether e End mais leves</li><li>Mobs longe gastam menos CPU</li><li>Tabela pública de FPS por versão</li></ul>
       <div class="stt" style="color:var(--mut)">■ COM PROVAS</div></div>
     <div class="rm"><div class="v o">v0.8</div><div class="tt">Quase pronto</div>
@@ -286,10 +400,20 @@ hunger: 4, sat: 0, exh: 2.89/4</div>
   <h2>À frente da 1.0 (spoilers de verdade)</h2>
   <p class="lead">O roadmap acima fecha na <b>1.0</b>. E o que vem depois disso é a parte mais ambiciosa do plano. Nada aqui é promessa — é a direção do projeto. E a regra não muda: cada passo entra com modo sombra, número antes/depois, ou não entra.</p>
   <div class="grid">
-    <div class="card"><div class="ico">🧩 VISÃO 1</div><div class="t">Todos os famosos, em um só</div><div class="d">Depois da 1.0, a composição de hoje — Sodium, ModernFix, FerriteCore + Janitor — vira escola: o The Janitor absorve esses papéis em núcleos nativos próprios: render acelerado, memória compactada, correções de caminho quente, tudo em Rust com fallback Java. Um mod só para governar tudo — cada função substituída só depois de provar que empata ou vence a original.</div></div>
-    <div class="card"><div class="ico">🤖 VISÃO 2</div><div class="t">Agente otimizador ao vivo</div><div class="d">Um agente que lê a telemetria da sua sessão e ajusta perfis, thresholds e kernels em tempo real — não um preset estático, e sim um zelador que aprende o seu modpack, o seu mundo e o seu hardware. E sim: este projeto já funciona assim. O agente que corrige os kernels, mede o bench e escreveu este site trabalha ao lado dos autores desde o primeiro commit.</div></div>
-    <div class="card"><div class="ico">🦀 VISÃO 3</div><div class="t">60% do modpack em Rust</div><div class="d">A meta de longo prazo do núcleo nativo, além da 1.0: mover os caminhos quentes do modpack — hash de NBT, pathfinding, luz, física de partículas, tick de entidades — para kernels Rust em lote, com medição pública a cada versão. Começou com 4 kernels. A curva é crescente.</div></div>
-    <div class="card"><div class="ico">🛡️ A REGRA</div><div class="t">Inovação com freio de mão</div><div class="d">Cada item acima só sai da bancada com: modo sombra sem divergência, benchmark antes/depois e kill-switch. Se a versão Rust não provar que empata ou vence o Java, o Java fica. O mod que quebra o jogo do usuário falhou como projeto — mesmo que a ideia seja brilhante.</div></div>
+    <div class="card reveal"><div class="ico">🧩 VISÃO 1</div><div class="t">Todos os famosos, em um só</div><div class="d">Depois da 1.0, a composição de hoje — Sodium, ModernFix, FerriteCore + Janitor — vira escola: o The Janitor absorve esses papéis em núcleos nativos próprios: render acelerado, memória compactada, correções de caminho quente, tudo em Rust com fallback Java. Um mod só para governar tudo — cada função substituída só depois de provar que empata ou vence a original.</div></div>
+    <div class="card reveal"><div class="ico">🤖 VISÃO 2</div><div class="t">Agente otimizador ao vivo</div><div class="d">Um agente que lê a telemetria da sua sessão e ajusta perfis, thresholds e kernels em tempo real — não um preset estático, e sim um zelador que aprende o seu modpack, o seu mundo e o seu hardware. E sim: este projeto já funciona assim. O agente que corrige os kernels, mede o bench e escreveu este site trabalha ao lado dos autores desde o primeiro commit.</div></div>
+    <div class="card reveal"><div class="ico">🦀 VISÃO 3</div><div class="t">60% do modpack em Rust</div><div class="d">A meta de longo prazo do núcleo nativo, além da 1.0: mover os caminhos quentes do modpack — hash de NBT, pathfinding, luz, física de partículas, tick de entidades — para kernels Rust em lote, com medição pública a cada versão. Começou com 4 kernels. A curva é crescente.</div></div>
+    <div class="card reveal"><div class="ico">🛡️ A REGRA</div><div class="t">Inovação com freio de mão</div><div class="d">Cada item acima só sai da bancada com: modo sombra sem divergência, benchmark antes/depois e kill-switch. Se a versão Rust não provar que empata ou vence o Java, o Java fica. O mod que quebra o jogo do usuário falhou como projeto — mesmo que a ideia seja brilhante.</div></div>
+  </div>
+</section>
+
+<section id="autores" class="wrap">
+  <h2>Por trás do projeto</h2>
+  <p class="lead">Porque quem entende de mods sabe: confiança vem de saber quem fez o quê.</p>
+  <div class="grid">
+    <div class="card reveal"><div class="ico">🧑‍💻 O MOD</div><div class="t">~90% criado por um humano</div><div class="d">A arquitetura, os kernels em Rust, os governors, os testes e o roadmap: desenhados e escritos pelo autor. Um agente de IA atua como bancada — implementa o que foi planejado, mede, corrige e revisa, sempre sob direção humana e com benchmark antes/depois.</div></div>
+    <div class="card reveal"><div class="ico">🎨 O DESIGN</div><div class="t">Identidade visual por IA</div><div class="d">O pôster, o ícone e este site: arte e layout gerados por IA sob direção do time, seguindo a identidade aprovada pelo autor.</div></div>
+    <div class="card reveal"><div class="ico">🤝 O PORQUÊ</div><div class="t">Um humano no comando</div><div class="d">Em um cenário cheio de mods feitos na sorte e promessas de print bonito, o compromisso aqui é o oposto: o humano manda, a IA ajuda e o benchmark decide. Cada feature prova seu valor — ou volta para a bancada.</div></div>
   </div>
 </section>
 
@@ -298,30 +422,153 @@ hunger: 4, sat: 0, exh: 2.89/4</div>
   <p class="lead" style="margin:12px auto 30px">Sem data prometida — quando as provas fecharem. É a mesma régua que escreveu os números acima.</p>
   <div class="ctas">
     <a class="btn solid" href="#bench">Rever os números</a>
-    <a class="btn ghost" href="#roadmap">Roadmap até a v0.5</a>
-  </div>
-</section>
-
-<section id="autores" class="wrap">
-  <h2>Por trás do projeto</h2>
-  <p class="lead">Porque quem entende de mods sabe: confiança vem de saber quem fez o quê.</p>
-  <div class="grid">
-    <div class="card"><div class="ico">🧑‍💻 O MOD</div><div class="t">~90% criado por um humano</div><div class="d">A arquitetura, os kernels em Rust, os governors, os testes e o roadmap: desenhados e escritos pelo autor. Um agente de IA atua como bancada — implementa o que foi planejado, mede, corrige e revisa, sempre sob direção humana e com benchmark antes/depois.</div></div>
-    <div class="card"><div class="ico">🎨 O DESIGN</div><div class="t">Identidade visual por IA</div><div class="d">O pôster, o ícone e este site: arte e layout gerados por IA sob direção do time, seguindo a identidade aprovada pelo autor.</div></div>
-    <div class="card"><div class="ico">🤝 O PORQUÊ</div><div class="t">Um humano no comando</div><div class="d">Em um cenário cheio de mods feitos na sorte e promessas de print bonito, o compromisso aqui é o oposto: o humano manda, a IA ajuda e o benchmark decide. Cada feature prova seu valor — ou volta para a bancada.</div></div>
+    <a class="btn ghost" href="https://github.com/otsugax/the-janitor-site" target="_blank" rel="noopener">Repositório do projeto</a>
   </div>
 </section>
 
 <footer><div class="wrap">
   <div class="fin">THE JANITOR · It cleans what you can't see.</div>
-  OtimizE. Jogue. Sem travar. · <b style="color:var(--txt)">Porque cada FPS importa.</b><br>
+  Otimize. Jogue. Sem travar. · <span class="imp">Porque cada FPS importa.</span><br>
   Open source (MIT) · NeoForge 1.21.1 · Feito para o PC que você tem, não o que os influencers têm.
 </div></footer>
 
+<button id="toTop" aria-label="Voltar ao topo">↑</button>
+
 <script>
-// contador de entidades limpas sobe sozinho (teaser de vida no painel)
-let c=0;const el=document.getElementById('cull');
-const t=setInterval(()=>{c=Math.min(127,c+Math.floor(Math.random()*23));el.textContent=c;if(c>=127)clearInterval(t)},700);
+(function(){
+"use strict";
+var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* progress bar */
+var prog = document.getElementById("progress");
+function onScroll(){
+  var h = document.documentElement;
+  var p = h.scrollTop / (h.scrollHeight - h.clientHeight || 1);
+  prog.style.width = (p*100).toFixed(1) + "%";
+  var tt = document.getElementById("toTop");
+  tt.classList.toggle("show", h.scrollTop > 600);
+}
+document.addEventListener("scroll", onScroll, {passive:true});
+onScroll();
+
+/* back to top */
+document.getElementById("toTop").addEventListener("click", function(){ window.scrollTo({top:0, behavior: reduced ? "auto" : "smooth"}); });
+
+/* mobile menu */
+var menuBtn = document.getElementById("menuBtn");
+var links = document.getElementById("links");
+menuBtn.addEventListener("click", function(){
+  var open = links.classList.toggle("open");
+  menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+});
+links.addEventListener("click", function(e){
+  if (e.target.tagName === "A") { links.classList.remove("open"); menuBtn.setAttribute("aria-expanded","false"); }
+});
+
+/* active nav link */
+var sections = [].slice.call(document.querySelectorAll("section[id], header[id]"));
+var navLinks = [].slice.call(document.querySelectorAll("nav a.l"));
+var io = ("IntersectionObserver" in window) ? new IntersectionObserver(function(entries){
+  entries.forEach(function(en){
+    if (en.isIntersecting) {
+      navLinks.forEach(function(a){ a.classList.toggle("active", a.getAttribute("href") === "#" + en.target.id); });
+    }
+  });
+}, {rootMargin:"-40% 0px -55% 0px"}) : null;
+sections.forEach(function(s){ if (io) io.observe(s); });
+
+/* reveal on scroll */
+if (io && !reduced) {
+  var rev = new IntersectionObserver(function(entries){
+    entries.forEach(function(en){ if (en.isIntersecting){ en.target.classList.add("vis"); rev.unobserve(en.target); } });
+  }, {threshold:.12});
+  document.querySelectorAll(".reveal").forEach(function(el){ rev.observe(el); });
+} else {
+  document.documentElement.classList.add("no-io");
+}
+
+/* demo panel (SIMULATION, clearly labeled) */
+var demoOn = !reduced;
+var demoBtn = document.getElementById("demoPause");
+var fpsEl=document.getElementById("dFps"), fpsBar=document.getElementById("dFpsBar"),
+    frEl=document.getElementById("dFrame"), tickEl=document.getElementById("dTick"),
+    tickBar=document.getElementById("dTickBar"), tickSt=document.getElementById("dTickSt"),
+    heapEl=document.getElementById("dHeap"), heapBar=document.getElementById("dHeapBar"),
+    heapSt=document.getElementById("dHeapSt"), cullEl=document.getElementById("dCull"),
+    radiusEl=document.getElementById("dRadius"),
+    gcRate=document.getElementById("dGcRate"), gcMax=document.getElementById("dGcMax");
+var cull = 0, radius = 96;
+function fmt(n,d){ return n.toFixed(d); }
+function tickDemo(){
+  if (!demoOn) return;
+  var fps = 55 + Math.random()*23;            // 55-78
+  var frame = 1000/fps + Math.random()*2;     // ms
+  var tick = 1.8 + Math.random()*2.4;         // 1.8-4.2ms
+  var heap = 30 + Math.random()*18;           // 30-48%
+  var heapGb = heap/100*10;
+  var gcRate = Math.random()*140, gcMax = Math.random()*220;
+  cull = Math.min(127, cull + Math.floor(Math.random()*21));
+  radius = 88 + Math.round(Math.random()*24);
+  fpsEl.textContent = fmt(fps,0); fpsBar.style.width = Math.min(100, fps/60*100) + "%";
+  frEl.textContent = fmt(frame,1);
+  tickEl.textContent = fmt(tick,1); tickBar.style.width = Math.min(100, tick/50*100) + "%";
+  tickSt.textContent = tick < 10 ? "🟢" : (tick < 25 ? "🟡" : "🔴");
+  heapEl.textContent = fmt(heapGb,1); heapBar.style.width = heap + "%";
+  heapBar.classList.toggle("warn", heap > 70);
+  heapSt.textContent = heap > 70 ? "ALTA" : "CALMA";
+  cullEl.textContent = cull;
+  radiusEl.textContent = radius;
+  gcRate.textContent = fmt(gcRate,0); gcMax.textContent = fmt(gcMax,0);
+}
+if (demoOn) { tickDemo(); var demoTimer = setInterval(tickDemo, 1800); }
+demoBtn.addEventListener("click", function(){
+  demoOn = !demoOn;
+  demoBtn.textContent = demoOn ? "⏸ pausar" : "▶ retomar";
+  demoBtn.setAttribute("aria-pressed", demoOn ? "false" : "true");
+  if (demoOn) tickDemo();
+});
+
+/* bench bars: animate from 0 to the inline width (only when motion is allowed) */
+if (!reduced) {
+  var benchBars = [].slice.call(document.querySelectorAll(".bars-viz .track i"));
+  benchBars.forEach(function(i){ i.dataset.final = i.style.width; i.style.width = "0%"; });
+  function fillBars(){ benchBars.forEach(function(i){ i.style.width = i.dataset.final; }); }
+  var benchBox = document.querySelector(".bench");
+  if ("IntersectionObserver" in window && benchBox) {
+    var bio = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){ if (en.isIntersecting){ fillBars(); bio.disconnect(); } });
+    }, {threshold:.25});
+    bio.observe(benchBox);
+    setTimeout(fillBars, 2500); // segurança: nunca deixar vazio
+  } else { fillBars(); }
+}
+
+/* F3 expand/collapse */
+document.querySelectorAll(".f3-toggle").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    var box = document.getElementById(btn.getAttribute("data-target"));
+    var open = box.classList.toggle("open");
+    btn.textContent = open ? "▾ recolher transcrição" : "▸ ver transcrição completa";
+  });
+});
+
+/* FAQ search */
+var faqInput = document.getElementById("faqSearch");
+var faqItems = [].slice.call(document.querySelectorAll("#faq details"));
+var faqEmpty = document.getElementById("faqEmpty");
+faqInput.addEventListener("input", function(){
+  var q = faqInput.value.trim().toLowerCase();
+  var hits = 0;
+  faqItems.forEach(function(d){
+    var text = (d.summary.textContent + " " + d.textContent).toLowerCase();
+    var show = q === "" || text.indexOf(q) !== -1;
+    d.style.display = show ? "" : "none";
+    if (show) hits++;
+  });
+  document.getElementById("faqCount").textContent = q === "" ? "" : hits + " resultado(s) para \"" + faqInput.value.trim() + "\"";
+  faqEmpty.style.display = hits === 0 ? "block" : "none";
+});
+})();
 </script>
 </body>
 </html>
